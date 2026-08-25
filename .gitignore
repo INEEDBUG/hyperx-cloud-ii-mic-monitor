@@ -1,0 +1,9 @@
+bin/
+Logs/
+Reports/
+install-settings.json
+monitor-status.json
+*.user
+*.suo
+*.pdb
+*.log
