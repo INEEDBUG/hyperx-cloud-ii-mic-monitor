@@ -7,3 +7,4 @@ monitor-status.json
 *.suo
 *.pdb
 *.log
+dist/

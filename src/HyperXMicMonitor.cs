@@ -6,10 +6,18 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using Microsoft.Win32.SafeHandles;
+
+[assembly: AssemblyTitle("HyperX Cloud II Passive Microphone Monitor")]
+[assembly: AssemblyDescription("Read-only Core Audio and device-state diagnostic monitor")]
+[assembly: AssemblyCompany("INEEDBUG, OpenAI Codex, Hermes Agent")]
+[assembly: AssemblyProduct("HyperX Cloud II Passive Microphone Monitor")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 namespace HyperXDiagnose
 {

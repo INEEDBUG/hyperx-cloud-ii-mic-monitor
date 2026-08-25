@@ -97,3 +97,11 @@ On the original Windows 11 workstation, a 45-second game-process run measured ap
 - The locally built executable is not digitally signed.
 
 This is an independent diagnostic project and is not affiliated with or endorsed by HyperX or HP.
+
+## Developers
+
+- **INEEDBUG** — product owner, requirements, key engineering decisions, acceptance and release.
+- **OpenAI Codex** — AI development collaborator for implementation, refactoring, testing, documentation and release engineering.
+- **Hermes Agent** — AI development collaborator for diagnostic reasoning, workflow design and project iteration.
+
+See [`AUTHORS.md`](AUTHORS.md) for the attribution policy.
