@@ -2,6 +2,8 @@
 
 **Still hear the game, but nobody can hear you?** This Windows monitor builds a timeline of microphone dropouts on the HyperX Cloud II USB sound card.
 
+![Illustration of a microphone dropout. The input peak falls silent briefly and then returns.](docs/images/overview.svg)
+
 [Build](#build-before-installing) · [Capture a dropout](#capture-the-next-dropout) · [Read the timeline](#what-the-timeline-contains) · [Uninstall](#remove-the-monitor)
 
 Check whether the device disappeared, the capture endpoint changed or the input level fell while the audio session stayed active. The background monitor reads levels and device state without recording audio, taking focus, resetting devices or trying to repair them.
