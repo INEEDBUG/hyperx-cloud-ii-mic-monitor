@@ -1,79 +1,67 @@
 # HyperX Cloud II Passive Microphone Monitor
 
-A low-overhead, read-only Windows diagnostic monitor for intermittent microphone loss on the HyperX Cloud II USB sound card (`VID_03F0`, `PID_0B92`).
+**Still hear the game, but nobody can hear you?** This Windows monitor builds a timeline of microphone dropouts on the HyperX Cloud II USB sound card.
 
-The project was built to answer a specific engineering question: when playback remains available but microphone capture becomes silent, did Windows lose the device, did the audio endpoint change, or did the capture path stall while the device stayed online?
+[Build](#build-before-installing) · [Capture a dropout](#capture-the-next-dropout) · [Read the timeline](#what-the-timeline-contains) · [Uninstall](#remove-the-monitor)
 
-## Design goals
+Check whether the device disappeared, the capture endpoint changed or the input level fell while the audio session stayed active. The background monitor reads levels and device state without recording audio, taking focus, resetting devices or trying to repair them.
 
-- Observe the real Core Audio capture endpoint and sessions instead of inferring microphone use from process presence.
-- Never open an audio recording stream.
-- Never reset the device, change drivers, or apply an automatic repair.
-- Open HID interfaces with shared read access only; interfaces that cannot be shared are skipped.
-- Preserve the 60 seconds before and after a candidate event for later analysis.
-- Run without a visible window or focus changes during games.
+**Target hardware** · HyperX Cloud II USB sound card (`VID_03F0`, `PID_0B92`)
 
-## What it records
+## Build before installing
 
-- `IAudioMeterInformation` peak level every 750 ms.
-- `IAudioSessionManager2` capture-session state every 2 seconds.
-- PnP, USB power and Windows Audio service state every 30 seconds.
-- Selected Windows Event Log changes.
-- Shared-read HID input reports when available.
-- Rolling JSONL logs with a 60-minute retention window.
-
-No microphone audio is captured or stored. Logs can still contain process names, device paths and Windows event XML, so review them before sharing.
-
-## Repository layout
-
-- `src/HyperXMicMonitor.cs` — monitor implementation.
-- `Build-Monitor.ps1` — builds a local unsigned WinExe with the .NET Framework compiler included in Windows.
-- `Install-HyperXMonitor.ps1` — builds, installs a logon task and enables one diagnostic Event Log channel while saving its prior state.
-- `Analyze-HyperXMic.ps1` — summarizes the most recent preserved incident or rolling window.
-- `Uninstall-HyperXMonitor.ps1` — removes the task and restores Event Log settings; generated files are removed only with `-RemoveGeneratedFiles`.
-- `tests/Test-MonitorSource.ps1` — static safety and feature-contract checks.
-
-## Requirements
-
-- Windows 10 or Windows 11 x64.
-- Windows PowerShell 5.1.
-- .NET Framework 4.x compiler at `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
-- Administrator approval for installation because the installer enables a diagnostic Event Log channel and creates a scheduled task.
-
-## Build and test
+Use Windows 10 or 11 x64 and Windows PowerShell 5.1. The build uses the .NET Framework 4.x C# compiler at `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`. Run these from the repository root to check the source and build the unsigned Windows executable.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-MonitorSource.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Monitor.ps1
 ```
 
-## Install
+The [build script](Build-Monitor.ps1) creates `bin\HyperXMicMonitor.exe`. The [static checks](tests/Test-MonitorSource.ps1) cover source-level safety and feature expectations.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperXMonitor.ps1
-```
+## Capture the next dropout
 
-After a suspected fault:
+1. Run the [installer](Install-HyperXMonitor.ps1) and approve the administrator prompt. It builds the executable if needed, creates and starts a logon task, and saves the previous settings for the Windows Driver Frameworks event channel before enabling it if needed.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Analyze-HyperXMic.ps1
-```
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperXMonitor.ps1
+   ```
 
-Uninstall while preserving generated evidence:
+2. After a suspected dropout, leave the monitor running for at least another minute so it can finish preserving any candidate incident. Run the [analyzer](Analyze-HyperXMic.ps1).
+
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Analyze-HyperXMic.ps1
+   ```
+
+3. Open the generated `Reports\Analysis-*.txt`. It summarizes the latest saved incident or recent rolling data and lines up peak levels, session changes and device events. An active session with sustained low levels can flag a window for manual diagnosis.
+
+## What the timeline contains
+
+| Signal | How it is sampled |
+| --- | --- |
+| Core Audio capture endpoint and peak level | Peak samples every 750 ms through `IAudioMeterInformation` |
+| Capture-session state | Every 2 seconds through `IAudioSessionManager2` |
+| Plug and Play, USB power and Windows Audio services | Every 30 seconds, with extra checks after selected events |
+| Windows events and HID input | Selected event channels and shared-read HID interfaces when available |
+
+Rolling JSONL logs have a 60-minute retention window. A candidate incident preserves up to 60 seconds on either side of the trigger. HID interfaces that cannot be opened with shared read access are skipped. Logs and reports can contain process names, timestamps, device paths, endpoint identifiers and Windows event XML. Review and redact them before sharing. [Security and privacy details](SECURITY.md)
+
+## Remove the monitor
+
+The [uninstaller](Uninstall-HyperXMonitor.ps1) stops the monitor, removes the task and restores saved Event Log settings. It preserves logs, reports and binaries by default.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall-HyperXMonitor.ps1
 ```
 
-Remove generated binaries, logs, reports and state as well:
+To remove the generated binaries, logs, reports and state as well, add `-RemoveGeneratedFiles`.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall-HyperXMonitor.ps1 -RemoveGeneratedFiles
-```
+## Device options and limits
 
-## Optional machine-specific probes
+The public build uses `HyperX Virtual Surround Sound` as the default endpoint name and `USB\VID_03F0&PID_0B92\00000000` as the main device instance. Firmware and Windows localization can affect names and interfaces. Interface, root hub and controller probes report `not_configured` until configured. The HID report mapping of the physical 7.1 button remains unverified.
 
-The public build contains no workstation-specific USB topology. Optional PnP probes can be enabled with environment variables:
+<details>
+<summary>Optional environment variables</summary>
 
 - `HYPERX_AUDIO_ENDPOINT`
 - `HYPERX_DEVICE_INSTANCE`
@@ -83,23 +71,10 @@ The public build contains no workstation-specific USB topology. Optional PnP pro
 - `HYPERX_HOST_CONTROLLER_INSTANCE`
 - `HYPERX_ENDPOINT_EVENT_MARKER`
 
-The main product instance defaults to `USB\VID_03F0&PID_0B92\00000000`; interface, root-hub and controller probes default to `not_configured`.
+</details>
 
-## Measured overhead
+On the original Windows 11 workstation, a 45-second run alongside a game measured about 0.0058% total CPU, a 34.9 MB working set and 44.5 KB/minute of log growth. Figures reflect that single workstation and run.
 
-On the original Windows 11 workstation, a 45-second game-process run measured approximately 0.0058% total CPU, 34.9 MB working set and 44.5 KB/minute of log growth. These figures are a single-machine observation, not a universal benchmark.
+[Monitor source](src/HyperXMicMonitor.cs) · [Release packaging script](Package-Release.ps1) · [Project ownership](AUTHORS.md)
 
-## Limitations
-
-- Candidate incidents are evidence-preservation triggers, not automatic diagnoses.
-- The physical 7.1 button's HID report mapping remains unverified.
-- Device names and interfaces can differ by firmware revision and Windows localization.
-- The locally built executable is not digitally signed.
-
-This is an independent diagnostic project and is not affiliated with or endorsed by HyperX or HP.
-
-## Project ownership
-
-- **INEEDBUG** — product owner, requirements, key engineering decisions, acceptance and release.
-
-See [`AUTHORS.md`](AUTHORS.md) for the attribution policy.
+INEEDBUG owns the project, requirements, key engineering decisions, acceptance and release. This independent diagnostic project has no affiliation with or endorsement from HyperX or HP.
